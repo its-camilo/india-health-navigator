@@ -3,6 +3,8 @@
  * If SQL fails with "unresolved column", confirm names/types in Databricks and adjust here.
  */
 export const TABLE_REF = "`workspace`.`default`.`vf_hackathon_dataset_india_large`";
+/** Single-table alias for SELECT * projection in generated SQL. */
+export const TABLE_ALIAS = "fac";
 export const COL_NAME = "name";
 export const COL_LAT = "latitude";
 export const COL_LNG = "longitude";
@@ -144,6 +146,10 @@ export const STOP_WORDS = new Set([
   "without",
   "against",
   "among",
+  "perform",
+  "typically",
+  "leverages",
+  "parttime",
   "find",
   "show",
   "give",
@@ -280,6 +286,15 @@ export function selectColumnsSql(): string {
     `COALESCE(TRY_CAST(${COL_DOCTORS} AS INT), 0) AS doctors_norm`,
     COL_STAFF,
   ].join(", ");
+}
+
+/** Full row plus normalized doctor count for mapping. */
+export function selectStarWithDoctorsNormSql(): string {
+  return `${TABLE_ALIAS}.*, COALESCE(TRY_CAST(${TABLE_ALIAS}.${COL_DOCTORS} AS INT), 0) AS doctors_norm`;
+}
+
+export function fromClauseAliased(): string {
+  return `FROM ${TABLE_REF} AS ${TABLE_ALIAS}`;
 }
 
 /** Legacy single haystack (state + city + description + procedure). */

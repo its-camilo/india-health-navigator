@@ -22,6 +22,12 @@ export interface Facility {
   evidence: EvidenceItem[];
   inconsistencies: string[];
   lastVerified: string;
+  /** Present when results come from live API (full Delta row, JSON-safe). */
+  sourceRow?: Record<string, unknown>;
+  /** When API_EXCEL_ROW_COLUMN is configured and the row has that field. */
+  excelRow?: string | number | null;
+  /** Short explanation of the trust score from the audit model. */
+  trustSummary?: string;
 }
 
 export interface RedZone {

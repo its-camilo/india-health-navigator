@@ -3,7 +3,8 @@ import { MAX_QUERY_LEN } from "./constants";
 import { slog } from "./log";
 import type { Refinement } from "./buildSql";
 
-const OPENAI_MODEL = "gpt-5-nano-2025-08-07";
+const REFINE_MODEL =
+  process.env.OPENAI_REFINE_MODEL?.trim() || "gpt-4.1-mini-2025-04-14";
 
 function normalizeRefinement(raw: unknown): Refinement | null {
   if (!raw || typeof raw !== "object") return null;
@@ -14,7 +15,7 @@ function normalizeRefinement(raw: unknown): Refinement | null {
     ? kwRaw
         .map((x) => String(x ?? "").trim())
         .filter((s) => s.length >= 2)
-        .slice(0, 6)
+        .slice(0, 4)
     : [];
 
   const sh = o.stateHint;
@@ -100,30 +101,32 @@ export async function refineSearchIntent(
   try {
     const completion = await openai.chat.completions.create(
       {
-        model: OPENAI_MODEL,
+        model: REFINE_MODEL,
         response_format: { type: "json_object" },
         messages: [
           {
             role: "system",
-            content: `You extract search intent for a hospital/facility database in India. Output a single JSON object with exactly these keys:
-- "keywords": string array, max 6. Short tokens useful for search: geography, facility type, or medical topic. Do NOT invent places not implied by the user. No conversational words.
-- "stateHint": string or null — Indian state or UT if clearly implied (e.g. "Bihar"); else null.
-- "procedureHints": string array, max 3 — procedure or service terms clearly implied (e.g. appendectomy, knee replacement). Prefer specific terms; avoid overly broad tokens like bare "surgery".
-- "cityHint": string or null — a single city name only if explicitly mentioned.
-- "ruralIntent": boolean or null — true only if the user clearly wants rural areas, villages, outside major cities, or non-metro; else null or false.
-- "smallFacilityIntent": boolean or null — true if user wants small/local clinics, low bed count, or "affordable" style small providers; else null or false.
-- "icuIntent": boolean or null — true if ICU / intensive care is clearly requested.
-- "emergency247Intent": boolean or null — true if 24/7 emergency or round-the-clock emergency is clearly requested.
-- "affordableIntent": boolean or null — true if user mentions affordable, cheap, low cost, government hospital; else null or false.
+            content: `Extract search intent for an India hospital/facility table. Reply with ONE compact JSON object only (no prose, no markdown).
 
-Do not include conversational words in keywords. Do not output SQL.`,
+Keys (use null where not applicable; use false only for explicit booleans when needed):
+- "keywords": string[], max 4 — geography or facility-type tokens for text search ONLY. Do NOT repeat the state name here if "stateHint" is set. No filler words.
+- "stateHint": string|null — Indian state/UT if clear.
+- "procedureHints": string[], max 3 — specific procedures/services only (e.g. appendectomy). Not bare "surgery".
+- "cityHint": string|null — only if a city is explicitly named.
+- "ruralIntent": boolean|null — true only if user clearly wants rural/non-metro/outside major cities.
+- "smallFacilityIntent": boolean|null — true for small clinic / low beds / affordable angle.
+- "icuIntent": boolean|null — true if ICU requested.
+- "emergency247Intent": boolean|null — true if 24/7 emergency requested.
+- "affordableIntent": boolean|null — true if cost/affordable/government hospital implied.
+
+No SQL. Keep JSON small to avoid truncation.`,
           },
           {
             role: "user",
             content: q,
           },
         ],
-        max_completion_tokens: 700,
+        max_completion_tokens: 1500,
       },
       { signal: controller.signal },
     );
@@ -131,6 +134,7 @@ Do not include conversational words in keywords. Do not output SQL.`,
     const text = completion.choices[0]?.message?.content;
     if (!text) {
       slog("2_refine_no_content", {
+        model: REFINE_MODEL,
         finishReason: completion.choices[0]?.finish_reason,
       });
       return null;
@@ -142,6 +146,7 @@ Do not include conversational words in keywords. Do not output SQL.`,
   } catch (e) {
     const aborted = e instanceof Error && e.name === "AbortError";
     slog("2_refine_error", {
+      model: REFINE_MODEL,
       aborted,
       message: e instanceof Error ? e.message : String(e),
     });

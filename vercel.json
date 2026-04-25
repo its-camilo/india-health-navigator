@@ -4,7 +4,7 @@
   "framework": "vite",
   "functions": {
     "api/search.ts": {
-      "maxDuration": 60
+      "maxDuration": 120
     }
   }
 }

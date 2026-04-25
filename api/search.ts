@@ -14,9 +14,11 @@ import {
   COL_PROCEDURE,
   COL_DOCTORS,
   COL_STAFF,
+  COL_CAPACITY,
   SQL_LIMIT,
   MAX_QUERY_LEN,
 } from "./_lib/constants";
+import { serializeRowForJson } from "./_lib/serializeRow";
 import {
   buildSearchSqlFromRefinement,
   buildSearchSqlFromTokens,
@@ -26,15 +28,20 @@ import {
 import { refineSearchIntent } from "./_lib/refineIntent";
 import { slog } from "./_lib/log";
 
-export const maxDuration = 60;
+/** Must match `vercel.json` → `functions["api/search.ts"].maxDuration` (seconds). */
+export const maxDuration = 120;
 
-const OPENAI_MODEL = "gpt-5-nano-2025-08-07";
+const AUDIT_MODEL =
+  process.env.OPENAI_AUDIT_MODEL?.trim() || "gpt-4.1-2025-04-14";
 
-/** Vercel Pro allows 60s; Hobby caps lower — tune if functions are killed. */
+/**
+ * Per-phase wall clocks (ms). Pipeline runs refine → SQL → audit in series; keep
+ * `refineMs + sqlMs + auditMs` well under `maxDuration` (seconds) so Vercel does not 504 first.
+ */
 const TIME = {
-  refineMs: 12_000,
-  sqlMs: 18_000,
-  auditMs: 28_000,
+  refineMs: 18_000,
+  sqlMs: 55_000,
+  auditMs: 35_000,
 } as const;
 
 const RED_ZONE_RADIUS_KM = 20;
@@ -42,12 +49,36 @@ const RED_ZONE_NAME = "High-Risk Medical Desert";
 const RED_ZONE_REASON_FALLBACK =
   "Several nearby listings show low verification validation scores.";
 const EVIDENCE_SOURCE = "Official Medical Record";
-const ORPHAN_INCONSISTENCY =
-  "Model verification incomplete due to timeout";
+const ORPHAN_TIMEOUT =
+  "Model verification incomplete due to timeout or cancellation.";
+const ORPHAN_TRUNCATED =
+  "Model verification incomplete: response was truncated (output token limit).";
+const ORPHAN_PARSE =
+  "Model verification incomplete: audit response could not be parsed.";
+const ORPHAN_ERROR =
+  "Model verification failed (request or API error).";
+const ORPHAN_EMPTY =
+  "Model verification incomplete: model returned no usable output.";
+const ORPHAN_INCOMPLETE =
+  "Model verification incomplete: audit response missing this row.";
+const NOT_AUDITED_SAMPLE =
+  "Trust score not computed by LLM audit (row beyond sample limit).";
 const QUOTE_VERIFY_FAIL = "Evidence quote could not be verified against source text";
 
 /** Set API_USE_REFINE=0 to skip OpenAI intent step (token-only SQL). */
 const USE_REFINE = process.env.API_USE_REFINE !== "0";
+
+const EXCEL_ROW_COLUMN = process.env.API_EXCEL_ROW_COLUMN?.trim() || "";
+const AUDIT_TEXT_FIELD_MAX = 800;
+
+/** Rows sent to OpenAI audit (first N); rest of SQL rows still returned with sourceRow. */
+function resolveAuditRowLimit(rowCount: number): number {
+  const raw = process.env.API_AUDIT_ROW_LIMIT;
+  let n = raw ? Number.parseInt(String(raw).trim(), 10) : 6;
+  if (!Number.isFinite(n) || n < 1) n = 6;
+  n = Math.min(10, n);
+  return Math.min(rowCount, n);
+}
 
 interface EvidenceItem {
   source: string;
@@ -69,6 +100,12 @@ interface Facility {
   evidence: EvidenceItem[];
   inconsistencies: string[];
   lastVerified: string;
+  /** Serialized Delta row (all columns from SELECT *). */
+  sourceRow: Record<string, unknown>;
+  /** Excel/source row index when API_EXCEL_ROW_COLUMN is set and present. */
+  excelRow: string | number | null;
+  /** Short explanation of trust_score from the audit model (empty if audit skipped). */
+  trustSummary: string;
 }
 
 interface RedZone {
@@ -95,6 +132,7 @@ interface SqlFacilityRow {
   description: string;
   procedure: string;
   doctors: number;
+  beds: number;
   staff: boolean;
   lat: number;
   lng: number;
@@ -107,11 +145,49 @@ interface LlmItem {
   capabilities?: string[];
   evidence?: Array<{ quote?: string; highlight?: string }>;
   inconsistencies?: string[];
+  /** Model explanation for trust_score (1–3 sentences). */
+  score_rationale?: string;
 }
 
 interface LlmResponseShape {
   items?: LlmItem[];
   redZoneReason?: string;
+}
+
+type AuditMetaKind =
+  | "ok"
+  | "length"
+  | "empty_output"
+  | "parse"
+  | "abort"
+  | "error";
+
+interface AuditMeta {
+  kind: AuditMetaKind;
+  finishReason: string | null;
+}
+
+function emptyLlm(): LlmResponseShape {
+  return { items: [], redZoneReason: "" };
+}
+
+function orphanMessageForAuditMeta(meta: AuditMeta): string {
+  switch (meta.kind) {
+    case "length":
+      return ORPHAN_TRUNCATED;
+    case "empty_output":
+      return ORPHAN_EMPTY;
+    case "parse":
+      return ORPHAN_PARSE;
+    case "abort":
+      return ORPHAN_TIMEOUT;
+    case "error":
+      return ORPHAN_ERROR;
+    case "ok":
+      return ORPHAN_INCOMPLETE;
+    default:
+      return ORPHAN_ERROR;
+  }
 }
 
 type ApiRequest = {
@@ -271,36 +347,40 @@ export default async function handler(
 
   const lastVerified = new Date().toISOString().split("T")[0]!;
 
+  const auditRowLimit = resolveAuditRowLimit(sqlRows.length);
+  const rowsForAudit = sqlRows.slice(0, auditRowLimit);
+
   const tAudit0 = Date.now();
-  let llm: LlmResponseShape | null = null;
-  let openAiError: string | undefined;
-  try {
-    llm = await runOpenAiAudit(openai, query, sqlRows, TIME.auditMs);
-  } catch (err) {
-    openAiError = err instanceof Error ? err.message : String(err);
-    slog("5_openai_audit_throw", { ms: Date.now() - tAudit0, message: openAiError });
-    llm = null;
-  }
+  const auditOut = await runOpenAiAudit(
+    openai,
+    query,
+    rowsForAudit,
+    TIME.auditMs,
+  );
+  let llm = auditOut.llm;
+  let auditMeta = auditOut.meta;
 
   if (!llm || !Array.isArray(llm.items)) {
-    slog("5b_openai_invalid", {
+    slog("5b_openai_degraded", {
       ms: Date.now() - tAudit0,
       hasLlm: !!llm,
       itemsIsArray: Array.isArray(llm?.items),
-      openAiError,
+      auditKind: auditMeta.kind,
     });
-    res.status(200).json({
-      query,
-      facilities: [],
-      redZones: [],
-      totalMatched: 0,
-    });
-    return;
+    llm = { items: [], redZoneReason: "" };
+    if (auditMeta.kind === "ok") {
+      auditMeta = { kind: "parse", finishReason: auditMeta.finishReason };
+    }
   }
 
   slog("5c_openai_audit_ok", {
     ms: Date.now() - tAudit0,
+    auditModel: AUDIT_MODEL,
+    auditKind: auditMeta.kind,
+    finishReason: auditMeta.finishReason,
     itemCount: llm.items.length,
+    auditRowLimit,
+    sqlRowCount: sqlRows.length,
   });
 
   const itemByIndex = new Map<number, LlmItem>();
@@ -327,7 +407,7 @@ export default async function handler(
       hasModelRow &&
       Array.isArray(analysis!.capabilities) &&
       analysis!.capabilities!.length
-        ? analysis!.capabilities!.map(String)
+        ? analysis!.capabilities!.map(String).slice(0, 3)
         : ["General Care"];
     if (!capabilities.length) capabilities = ["General Care"];
 
@@ -337,6 +417,7 @@ export default async function handler(
 
     if (hasModelRow && Array.isArray(analysis!.evidence)) {
       for (const ev of analysis!.evidence!) {
+        if (evidence.length >= 1) break;
         if (ev && typeof ev.quote === "string" && ev.quote.length > 0) {
           if (isVerbatimQuote(ev.quote, haystack)) {
             evidence.push({
@@ -353,17 +434,31 @@ export default async function handler(
       }
     }
 
-    const inconsistencies = !hasModelRow
-      ? [ORPHAN_INCONSISTENCY]
-      : dedupeStrings([
+    const inconsistencies = hasModelRow
+      ? dedupeStrings([
           ...(Array.isArray(analysis!.inconsistencies) &&
           analysis!.inconsistencies!.length
             ? analysis!.inconsistencies!.map(String)
             : []),
           ...extraInconsistencies,
-        ]);
+        ])
+      : i >= auditRowLimit
+        ? [NOT_AUDITED_SAMPLE]
+        : [orphanMessageForAuditMeta(auditMeta)];
 
     const idNum = numericIdFromRow(row.idValue, i + 1);
+
+    const trustSummary = (() => {
+      if (!hasModelRow || !analysis) return "";
+      const r =
+        typeof analysis.score_rationale === "string"
+          ? analysis.score_rationale
+          : typeof (analysis as { scoreRationale?: string }).scoreRationale ===
+              "string"
+            ? (analysis as { scoreRationale: string }).scoreRationale
+            : "";
+      return r.trim().slice(0, 400);
+    })();
 
     return {
       id: idNum,
@@ -375,10 +470,13 @@ export default async function handler(
       score,
       capabilities,
       doctors: row.doctors,
-      beds: 0,
+      beds: row.beds,
       evidence,
       inconsistencies,
       lastVerified,
+      sourceRow: serializeRowForJson(row.raw),
+      excelRow: pickExcelRow(row.raw),
+      trustSummary,
     };
   });
 
@@ -446,6 +544,35 @@ function pick(
   return undefined;
 }
 
+function bedsFromCapacityRaw(raw: Record<string, unknown>): number {
+  const v = pick(raw, [COL_CAPACITY, "capacity"]);
+  if (v == null) return 0;
+  if (typeof v === "number" && Number.isFinite(v))
+    return Math.max(0, Math.floor(v));
+  const s = String(v).trim().toLowerCase();
+  if (!s || s === "null" || s === "n/a" || s === "na") return 0;
+  const n = Number(s);
+  if (Number.isFinite(n)) return Math.max(0, Math.floor(n));
+  return 0;
+}
+
+function pickExcelRow(raw: Record<string, unknown>): string | number | null {
+  if (!EXCEL_ROW_COLUMN) return null;
+  const v = pick(raw, [EXCEL_ROW_COLUMN]);
+  if (v == null) return null;
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "boolean") return v;
+  if (typeof v === "string") {
+    const t = v.trim();
+    if (!t || t.toLowerCase() === "null") return null;
+    const n = Number(t);
+    if (Number.isFinite(n) && String(n) === t) return n;
+    return t.slice(0, 80);
+  }
+  if (typeof v === "bigint") return v.toString();
+  return String(v).slice(0, 80);
+}
+
 function mapRowToSqlFacility(
   raw: Record<string, unknown>,
   index: number,
@@ -470,6 +597,7 @@ function mapRowToSqlFacility(
           0,
       ),
     ),
+    beds: bedsFromCapacityRaw(raw),
     staff: parseStaffFlag(pick(raw, [COL_STAFF, "affiliated_staff_presence"])),
     lat,
     lng,
@@ -562,19 +690,24 @@ async function runDatabricksQuery(
   }
 }
 
+function truncAuditText(s: string, max = AUDIT_TEXT_FIELD_MAX): string {
+  if (s.length <= max) return s;
+  return `${s.slice(0, max)}…`;
+}
+
 async function runOpenAiAudit(
   openai: OpenAI,
   userQuery: string,
   rows: SqlFacilityRow[],
   auditTimeoutMs: number,
-): Promise<LlmResponseShape> {
+): Promise<{ llm: LlmResponseShape; meta: AuditMeta }> {
   const payload = rows.map((r) => ({
     index: r.index,
     name: r.name,
     state: r.state,
     district: r.district,
-    description: r.description,
-    procedure: r.procedure,
+    description: truncAuditText(r.description),
+    procedure: truncAuditText(r.procedure),
     doctors: r.doctors,
     staff: r.staff,
     lat: r.lat,
@@ -585,55 +718,100 @@ async function runOpenAiAudit(
   const t = setTimeout(() => controller.abort(), auditTimeoutMs);
 
   try {
-    const completion = await openai.chat.completions.create(
-      {
-        model: OPENAI_MODEL,
-        response_format: { type: "json_object" },
-        messages: [
-          {
-            role: "system",
-            content: `You are a medical data auditor. You receive facility rows from an official database (JSON array in the user message). Each row has an "index" field (0-based) that you MUST echo back in your output.
+    try {
+      const completion = await openai.chat.completions.create(
+        {
+          model: AUDIT_MODEL,
+          response_format: { type: "json_object" },
+          messages: [
+            {
+              role: "system",
+              content: `Medical data auditor. Input: JSON array of facility rows; each row has "index" (0-based). Output ONE JSON object only.
 
-Return a single JSON object with exactly two keys:
-1) "items" — array of objects, one per distinct index you analyzed. Each object MUST have:
-   - "index" (integer, matching the input row)
-   - "trust_score" (number 0-100)
-   - "capabilities" (string array, inferred from description+procedure only)
-   - "evidence" (array of { "quote": string, "highlight"?: string }) where each "quote" MUST be a verbatim substring copied from that row's "description" or "procedure" fields only (no invention). If none, use empty array.
-   - "inconsistencies" (string array): contradictions e.g. many surgical claims but doctors is 0, or staff false but text implies full surgical team. Empty array if none.
+Keys:
+1) "items": array with EXACTLY one object per input row, same order/length as input. Each object fields:
+   - "index" (int, must match input row index)
+   - "trust_score" (0-100)
+   - "score_rationale": ONE short sentence only (why this score)
+   - "capabilities": max 3 short strings from description/procedure text only
+   - "evidence": max ONE object { "quote", "highlight"? } — quote must be exact substring of that row's description or procedure in the payload; else []
+   - "inconsistencies": max 2 short strings; [] if none
 
-2) "redZoneReason" — one short English sentence explaining regional risk if many facilities look untrustworthy; can be empty string.
+2) "redZoneReason": one short English sentence or ""
 
-Rules: Lower trust_score when text contradicts structured fields (e.g. doctors is 0 but text claims 24/7 major surgery). Never copy coordinates into evidence.`,
-          },
-          {
-            role: "user",
-            content: `User search query (context only): ${JSON.stringify(userQuery)}
+Rules: Penalize trust when text contradicts doctors/staff counts. No coordinates in quotes. Compact JSON, no markdown.`,
+            },
+            {
+              role: "user",
+              content: `User search query (context only): ${JSON.stringify(userQuery)}
 
 Facility rows (JSON):
 ${JSON.stringify(payload)}`,
-          },
-        ],
-        max_completion_tokens: 2048,
-      },
-      { signal: controller.signal },
-    );
+            },
+          ],
+          max_completion_tokens: 6144,
+        },
+        { signal: controller.signal },
+      );
 
-    const text = completion.choices[0]?.message?.content;
-    if (!text) {
-      slog("5_openai_audit_no_content", {
-        finishReason: completion.choices[0]?.finish_reason,
+      const choice = completion.choices[0];
+      const finishReason =
+        typeof choice?.finish_reason === "string" ? choice.finish_reason : null;
+      const text = choice?.message?.content;
+      if (!text) {
+        slog("5_openai_audit_no_content", {
+          model: AUDIT_MODEL,
+          finishReason,
+        });
+        const kind: AuditMetaKind =
+          finishReason === "length" ? "length" : "empty_output";
+        return { llm: emptyLlm(), meta: { kind, finishReason } };
+      }
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+      } catch (parseErr) {
+        slog("5_openai_audit_json_error", {
+          model: AUDIT_MODEL,
+          message:
+            parseErr instanceof Error ? parseErr.message : String(parseErr),
+          textPreview: text.slice(0, 400),
+        });
+        return {
+          llm: emptyLlm(),
+          meta: { kind: "parse", finishReason },
+        };
+      }
+      const llm = parsed as LlmResponseShape;
+      if (!llm || typeof llm !== "object") {
+        return {
+          llm: emptyLlm(),
+          meta: { kind: "parse", finishReason },
+        };
+      }
+      if (!Array.isArray(llm.items)) {
+        return {
+          llm: { ...llm, items: [] },
+          meta: { kind: "parse", finishReason },
+        };
+      }
+      return {
+        llm,
+        meta: { kind: "ok", finishReason },
+      };
+    } catch (inner: unknown) {
+      const aborted =
+        inner instanceof Error &&
+        (inner.name === "AbortError" || /aborted/i.test(inner.message));
+      slog("5_openai_audit_throw", {
+        model: AUDIT_MODEL,
+        aborted,
+        message: inner instanceof Error ? inner.message : String(inner),
       });
-      return { items: [], redZoneReason: "" };
-    }
-    try {
-      return JSON.parse(text) as LlmResponseShape;
-    } catch (parseErr) {
-      slog("5_openai_audit_json_error", {
-        message: parseErr instanceof Error ? parseErr.message : String(parseErr),
-        textPreview: text.slice(0, 400),
-      });
-      return { items: [], redZoneReason: "" };
+      return {
+        llm: emptyLlm(),
+        meta: { kind: aborted ? "abort" : "error", finishReason: null },
+      };
     }
   } finally {
     clearTimeout(t);

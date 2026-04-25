@@ -14,7 +14,7 @@ That command serves the Vite frontend and the `/api/search` serverless route on 
 
 The search pipeline is: **OpenAI intent refine** (optional) → **Databricks SQL** (OR keywords + optional state hint) → **OpenAI audit** (trust + evidence). Evidence quotes are verified server-side against each row’s `description`/`procedure` text.
 
-**`maxDuration`:** the function requests up to **60s** (`api/search.ts` + `vercel.json`). On **Vercel Hobby**, platform limits are often **~10s** per function; upgrade to **Pro** (or lower `maxDuration` / timeouts in code) if requests are cut off.
+**`maxDuration`:** the function requests up to **120s** (`api/search.ts` + `vercel.json`). Actual caps depend on your Vercel plan (e.g. Hobby with fluid compute may allow more); align `TIME.*` in `api/search.ts` so refine+SQL+audit stays under that budget.
 
 **Optional env:** `API_USE_REFINE=0` skips the refine step (token-only SQL). `API_SEARCH_LOG_VERBOSE=0` disables `[api/search]` console logs.
 

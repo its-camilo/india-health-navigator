@@ -13,10 +13,10 @@ import {
   INDIA_LNG_MIN,
   MAX_TOKEN_FALLBACK,
   RURAL_CAPACITY_THRESHOLD,
-  selectColumnsSql,
   SMALL_FACILITY_CAPACITY_MAX,
   SQL_LIMIT,
-  TABLE_REF,
+  fromClauseAliased,
+  selectStarWithDoctorsNormSql,
 } from "./constants";
 import { metroCitiesForState } from "./metroCitiesByState";
 import {
@@ -139,17 +139,27 @@ function refinementIntentClauses(r: Refinement): string[] {
   return parts;
 }
 
+const MEDICAL_OR_TERM_CAP = 4;
+
 function uniqueRefinementTerms(r: Refinement): string[] {
+  const stateLower = (r.stateHint ?? "").trim().toLowerCase();
   const terms: string[] = [];
-  for (const k of r.keywords) {
-    const s = sanitizeToken(k);
-    if (s.length >= 2) terms.push(s);
-  }
-  for (const p of r.procedureHints) {
-    const s = sanitizeToken(p);
-    if (s.length >= 2 && !terms.includes(s)) terms.push(s);
-  }
-  return [...new Set(terms)].slice(0, 8);
+
+  const pushTerm = (raw: string) => {
+    const t = sanitizeToken(raw);
+    if (t.length < 2) return;
+    if (r.ruralIntent === true && t === "rural") return;
+    if (stateLower.length > 0) {
+      if (t === stateLower || stateLower.includes(t) || t.includes(stateLower))
+        return;
+    }
+    if (!terms.includes(t)) terms.push(t);
+  };
+
+  for (const p of r.procedureHints) pushTerm(p);
+  for (const k of r.keywords) pushTerm(k);
+
+  return terms.slice(0, MEDICAL_OR_TERM_CAP);
 }
 
 function geoBoundsForSort(): string[] {
@@ -165,8 +175,8 @@ function assembleSelectOrderLimit(
   ctx: SearchSqlContext | undefined,
   whereParts: string[],
 ): string {
-  const cols = selectColumnsSql();
-  const baseFrom = `FROM ${TABLE_REF}`;
+  const cols = selectStarWithDoctorsNormSql();
+  const baseFrom = fromClauseAliased();
   const geo = hasValidUserGeo(ctx);
   const ulat = ctx?.userLat ?? 0;
   const ulng = ctx?.userLng ?? 0;
