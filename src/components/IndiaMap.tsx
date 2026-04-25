@@ -89,13 +89,13 @@ export function IndiaMap({ facilities, redZones, selectedId, onSelect }: Props) 
         </p>
         <div className="space-y-1.5 text-xs">
           {[
-            { c: "trust-high", label: ">80 High" },
-            { c: "trust-mid", label: "50–80 Caution" },
-            { c: "trust-low", label: "30–50 Unverified" },
-            { c: "trust-critical", label: "<30 Critical" },
+            { c: "bg-trust-high", label: ">80 High" },
+            { c: "bg-trust-mid", label: "50–80 Caution" },
+            { c: "bg-trust-low", label: "30–50 Unverified" },
+            { c: "bg-trust-critical", label: "<30 Critical" },
           ].map((x) => (
             <div key={x.label} className="flex items-center gap-2">
-              <span className={`h-3 w-3 rounded-full bg-${x.c}`} />
+              <span className={`h-3 w-3 rounded-full ${x.c}`} />
               <span className="text-foreground/90">{x.label}</span>
             </div>
           ))}
