@@ -21,11 +21,11 @@ function highlightQuote(quote: string, highlight?: string) {
 
 function EvidenceCard({ item, index }: CardProps) {
   return (
-    <div className="rounded-lg border border-border bg-surface-2/60 p-4">
-      <div className="flex items-start justify-between gap-3 mb-2">
-        <div className="flex items-center gap-2">
+    <div className="rounded-xl border border-white/[0.6] bg-white/[0.5] p-4 backdrop-blur-sm">
+      <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
           <span className="text-[10px] font-mono text-muted-foreground">#{index + 1}</span>
-          <span className="inline-flex items-center text-[10px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded bg-primary/15 text-primary border border-primary/30">
+          <span className="inline-flex max-w-full items-center rounded border border-primary/30 bg-primary/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-primary">
             {item.source}
           </span>
         </div>
@@ -56,11 +56,8 @@ interface Props {
 
 export function EvidenceBlock({ evidence }: Props) {
   return (
-    <div>
-      <div className="flex items-center justify-between mb-3">
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          AI Verbatim Evidence
-        </h4>
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
         <span className="text-[10px] text-muted-foreground font-mono">
           {evidence.length} source{evidence.length === 1 ? "" : "s"}
         </span>
@@ -70,7 +67,7 @@ export function EvidenceBlock({ evidence }: Props) {
           No corroborating sources found for this facility.
         </div>
       ) : (
-        <div className="space-y-2 max-h-[280px] overflow-y-auto pr-1">
+        <div className="space-y-3">
           {evidence.map((item, i) => (
             <EvidenceCard key={i} item={item} index={i} />
           ))}

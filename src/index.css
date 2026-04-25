@@ -7,65 +7,65 @@
 
 @layer base {
   :root {
-    /* Default to dark institutional palette (always-on dark theme) */
-    --background: 220 35% 6%;
-    --foreground: 210 30% 96%;
+    /* Light institutional palette */
+    --background: 220 35% 96%;
+    --foreground: 220 35% 10%;
 
-    --card: 220 30% 9%;
-    --card-foreground: 210 30% 96%;
+    --card: 0 0% 100%;
+    --card-foreground: 220 35% 10%;
 
-    --popover: 220 32% 8%;
-    --popover-foreground: 210 30% 96%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 35% 10%;
 
-    --primary: 195 90% 55%;
-    --primary-foreground: 220 40% 8%;
-    --primary-glow: 195 95% 65%;
+    --primary: 195 90% 40%;
+    --primary-foreground: 0 0% 100%;
+    --primary-glow: 195 95% 50%;
 
-    --secondary: 220 25% 14%;
-    --secondary-foreground: 210 25% 92%;
+    --secondary: 220 20% 90%;
+    --secondary-foreground: 220 35% 10%;
 
-    --muted: 220 22% 13%;
-    --muted-foreground: 215 18% 62%;
+    --muted: 220 20% 92%;
+    --muted-foreground: 215 18% 40%;
 
-    --accent: 220 28% 16%;
-    --accent-foreground: 210 30% 96%;
+    --accent: 220 20% 90%;
+    --accent-foreground: 220 35% 10%;
 
-    --destructive: 0 75% 55%;
+    --destructive: 0 75% 50%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 220 22% 16%;
-    --input: 220 22% 14%;
-    --ring: 195 90% 55%;
+    --border: 220 20% 85%;
+    --input: 220 20% 85%;
+    --ring: 195 90% 40%;
 
     --radius: 0.5rem;
 
     /* Trust Score color system */
-    --trust-high: 142 70% 45%;        /* >80 green */
-    --trust-mid: 45 95% 55%;          /* 50-80 yellow */
-    --trust-low: 25 95% 55%;          /* 30-50 orange */
-    --trust-critical: 0 80% 58%;      /* <30 red */
+    --trust-high: 142 70% 35%;        /* >80 green */
+    --trust-mid: 45 95% 45%;          /* 50-80 yellow */
+    --trust-low: 25 95% 45%;          /* 30-50 orange */
+    --trust-critical: 0 80% 50%;      /* <30 red */
 
     /* Surfaces & elevation */
-    --surface-1: 220 30% 10%;
-    --surface-2: 220 28% 13%;
-    --surface-3: 220 26% 16%;
+    --surface-1: 220 20% 98%;
+    --surface-2: 220 20% 94%;
+    --surface-3: 220 20% 90%;
 
     /* Effects */
-    --gradient-hero: radial-gradient(ellipse at top, hsl(195 90% 25% / 0.25), transparent 60%),
-                     linear-gradient(180deg, hsl(220 40% 7%), hsl(220 35% 5%));
+    --gradient-hero: radial-gradient(ellipse at top, hsl(195 90% 85% / 0.5), transparent 60%),
+                     linear-gradient(180deg, hsl(220 40% 96%), hsl(220 35% 92%));
     --gradient-primary: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary-glow)));
-    --shadow-elegant: 0 20px 60px -20px hsl(195 90% 30% / 0.35);
-    --shadow-card: 0 4px 20px -4px hsl(220 50% 2% / 0.5);
-    --glow-primary: 0 0 40px hsl(var(--primary) / 0.4);
+    --shadow-elegant: 0 20px 60px -20px hsl(195 90% 30% / 0.15);
+    --shadow-card: 0 4px 20px -4px hsl(220 50% 2% / 0.05);
+    --glow-primary: 0 0 40px hsl(var(--primary) / 0.2);
 
-    --sidebar-background: 220 32% 8%;
-    --sidebar-foreground: 210 25% 90%;
-    --sidebar-primary: 195 90% 55%;
-    --sidebar-primary-foreground: 220 40% 8%;
-    --sidebar-accent: 220 25% 14%;
-    --sidebar-accent-foreground: 210 30% 96%;
-    --sidebar-border: 220 22% 16%;
-    --sidebar-ring: 195 90% 55%;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 220 35% 10%;
+    --sidebar-primary: 195 90% 40%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 20% 90%;
+    --sidebar-accent-foreground: 220 35% 10%;
+    --sidebar-border: 220 20% 85%;
+    --sidebar-ring: 195 90% 40%;
   }
 }
 
@@ -82,31 +82,50 @@
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     background-image:
-      radial-gradient(ellipse 80% 50% at 50% -10%, hsl(195 90% 20% / 0.18), transparent),
-      linear-gradient(180deg, hsl(220 40% 6%), hsl(220 35% 5%));
+      radial-gradient(ellipse 80% 50% at 50% -10%, hsl(195 90% 60% / 0.3), transparent),
+      linear-gradient(180deg, hsl(220 40% 96% / 0.8), hsl(220 35% 92% / 0.8));
     background-attachment: fixed;
   }
 }
 
-/* ========== Leaflet dark theme overrides ========== */
+@layer components {
+  /* Frosted “liquid glass” panels (light theme) */
+  .liquid-glass {
+    background: linear-gradient(
+      155deg,
+      hsl(0 0% 100% / 0.75),
+      hsl(0 0% 100% / 0.45)
+    );
+    border: 1px solid hsl(0 0% 100% / 0.8);
+    box-shadow:
+      0 12px 40px hsl(220 20% 40% / 0.15),
+      inset 0 1px 0 hsl(0 0% 100% / 0.6);
+    backdrop-filter: blur(22px) saturate(175%);
+    -webkit-backdrop-filter: blur(22px) saturate(175%);
+  }
+}
+
+/* ========== Leaflet light basemap overrides ========== */
 .leaflet-container {
-  background: hsl(var(--background)) !important;
+  background: hsl(220 14% 96%) !important;
   font-family: inherit;
 }
 .leaflet-control-zoom a {
-  background-color: hsl(var(--surface-2)) !important;
-  color: hsl(var(--foreground)) !important;
-  border-color: hsl(var(--border)) !important;
+  background-color: hsl(0 0% 100%) !important;
+  color: hsl(220 20% 18%) !important;
+  border-color: hsl(220 14% 82%) !important;
+  box-shadow: 0 4px 12px hsl(220 20% 20% / 0.12);
 }
 .leaflet-control-zoom a:hover {
-  background-color: hsl(var(--surface-3)) !important;
+  background-color: hsl(220 20% 97%) !important;
 }
 .leaflet-control-attribution {
-  background-color: hsl(var(--surface-1) / 0.7) !important;
-  color: hsl(var(--muted-foreground)) !important;
+  background-color: hsl(0 0% 100% / 0.85) !important;
+  color: hsl(220 20% 24%) !important;
   font-size: 10px !important;
+  backdrop-filter: blur(8px);
 }
-.leaflet-control-attribution a { color: hsl(var(--primary)) !important; }
+.leaflet-control-attribution a { color: hsl(200 85% 42%) !important; }
 .leaflet-popup-content-wrapper, .leaflet-popup-tip {
   background: hsl(var(--popover)) !important;
   color: hsl(var(--popover-foreground)) !important;
@@ -122,9 +141,9 @@
   border-radius: 9999px;
   background: hsl(var(--bg, 195 90% 55%));
   box-shadow:
-    0 0 0 2px hsl(220 35% 6%),
-    0 0 0 4px hsl(var(--bg, 195 90% 55%) / 0.4),
-    0 4px 14px hsl(var(--bg, 195 90% 55%) / 0.5);
+    0 0 0 2px hsl(0 0% 100% / 0.95),
+    0 0 0 4px hsl(var(--bg, 195 90% 55%) / 0.35),
+    0 6px 14px hsl(220 20% 20% / 0.2);
   color: hsl(220 40% 8%);
   font-weight: 700;
   font-size: 11px;
@@ -137,8 +156,8 @@
   animation: pin-pulse 1.6s ease-in-out infinite;
 }
 @keyframes pin-pulse {
-  0%, 100% { box-shadow: 0 0 0 2px hsl(220 35% 6%), 0 0 0 4px hsl(var(--bg) / 0.5), 0 0 0 10px hsl(var(--bg) / 0); }
-  50%      { box-shadow: 0 0 0 2px hsl(220 35% 6%), 0 0 0 4px hsl(var(--bg) / 0.6), 0 0 0 16px hsl(var(--bg) / 0); }
+  0%, 100% { box-shadow: 0 0 0 2px hsl(0 0% 100% / 0.95), 0 0 0 4px hsl(var(--bg) / 0.45), 0 0 0 10px hsl(var(--bg) / 0); }
+  50%      { box-shadow: 0 0 0 2px hsl(0 0% 100% / 0.95), 0 0 0 4px hsl(var(--bg) / 0.55), 0 0 0 16px hsl(var(--bg) / 0); }
 }
 
 /* Evidence highlight */
@@ -150,8 +169,20 @@ mark.evidence-highlight {
   font-weight: 600;
 }
 
-/* Custom scrollbar */
+/* Custom scrollbar (global) */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 5px; }
 ::-webkit-scrollbar-thumb:hover { background: hsl(var(--surface-3)); }
+
+@layer utilities {
+  .scrollbar-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}

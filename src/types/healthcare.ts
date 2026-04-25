@@ -38,5 +38,3 @@ export interface SearchResult {
   redZones: RedZone[];
   totalMatched: number;
 }
-
-export type CountryContext = "india" | "global";

@@ -1,4 +1,4 @@
-import type { CountryContext, Facility, SearchResult } from "@/types/healthcare";
+import type { Facility, SearchResult } from "@/types/healthcare";
 import { MOCK_FACILITIES, MOCK_RED_ZONES } from "@/data/mockIndia";
 
 /**
@@ -9,14 +9,11 @@ import { MOCK_FACILITIES, MOCK_RED_ZONES } from "@/data/mockIndia";
 const API_BASE_URL = ""; // e.g. "https://your-project.vercel.app/api"
 
 export class ApiService {
-  static async searchFacilities(
-    query: string,
-    context: CountryContext = "india",
-  ): Promise<SearchResult> {
+  static async searchFacilities(query: string): Promise<SearchResult> {
     // ===== LIVE BACKEND (uncomment when ready) =====
     // if (API_BASE_URL) {
     //   const res = await fetch(
-    //     `${API_BASE_URL}/search?q=${encodeURIComponent(query)}&ctx=${context}`,
+    //     `${API_BASE_URL}/search?q=${encodeURIComponent(query)}`,
     //   );
     //   if (!res.ok) throw new Error(`Search failed: ${res.status}`);
     //   return res.json();

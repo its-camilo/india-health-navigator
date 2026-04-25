@@ -1,3 +1,4 @@
+import { ShieldCheck } from "lucide-react";
 import { trustHsl, trustLabel } from "@/lib/trust";
 
 interface Props {
@@ -42,7 +43,8 @@ export function TrustGauge({ score, size = 140 }: Props) {
         <span className="text-3xl font-bold tracking-tight" style={{ color: `hsl(${color})` }}>
           {score}
         </span>
-        <span className="text-[10px] uppercase tracking-wider text-muted-foreground mt-0.5">
+        <span className="mt-0.5 flex items-center justify-center gap-1 text-[10px] uppercase tracking-wider text-muted-foreground">
+          <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden />
           Trust Score
         </span>
         <span className="text-xs font-medium mt-1" style={{ color: `hsl(${color})` }}>

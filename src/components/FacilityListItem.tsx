@@ -19,14 +19,14 @@ export function FacilityListItem({ facility, selected, onSelect, rank }: Props) 
       type="button"
       onClick={() => onSelect(facility)}
       className={cn(
-        "w-full text-left rounded-lg border p-3 transition-all",
-        "hover:border-primary/50 hover:bg-surface-2",
+        "w-full text-left rounded-lg border p-3 transition-all backdrop-blur-sm",
+        "hover:border-primary/50 hover:bg-white/[0.6]",
         selected
-          ? "bg-surface-2 border-primary/60 shadow-[0_0_0_1px_hsl(var(--primary)/0.4)]"
-          : "bg-surface-1 border-border",
+          ? "bg-white/[0.8] border-primary/50 shadow-[0_0_0_1px_hsl(var(--primary)/0.35)]"
+          : "bg-white/[0.4] border-white/[0.5]",
       )}
     >
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-2 sm:gap-3 min-w-0 w-full max-w-full">
         {/* Score badge */}
         <div
           className="shrink-0 h-12 w-12 rounded-lg flex flex-col items-center justify-center font-bold"
@@ -42,15 +42,17 @@ export function FacilityListItem({ facility, selected, onSelect, rank }: Props) 
           </span>
         </div>
 
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1.5">
-            <span className="text-[10px] font-mono text-muted-foreground">#{rank}</span>
-            <h4 className="font-medium text-sm truncate">{facility.name}</h4>
+        <div className="min-w-0 flex-1 overflow-hidden max-w-full">
+          <div className="flex items-start gap-1.5 min-w-0 w-full max-w-full">
+            <span className="text-[10px] font-mono text-muted-foreground shrink-0 pt-0.5">#{rank}</span>
+            <h4 className="min-w-0 flex-1 font-medium text-sm break-words sm:truncate sm:whitespace-nowrap">
+              {facility.name}
+            </h4>
             {hasGap && (
-              <AlertTriangle className="h-3.5 w-3.5 text-trust-critical shrink-0" />
+              <AlertTriangle className="h-3.5 w-3.5 text-trust-critical shrink-0 mt-0.5" />
             )}
           </div>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5 break-words">
             {facility.district}, {facility.state}
           </p>
           {facility.evidence[0] && (
@@ -62,7 +64,7 @@ export function FacilityListItem({ facility, selected, onSelect, rank }: Props) 
             {facility.capabilities.slice(0, 3).map((c) => (
               <span
                 key={c}
-                className="text-[10px] px-1.5 py-0.5 rounded bg-surface-3 text-muted-foreground border border-border"
+                className="text-[10px] px-1.5 py-0.5 rounded bg-white/[0.5] text-muted-foreground border border-white/[0.6]"
               >
                 {c}
               </span>

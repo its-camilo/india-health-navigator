@@ -9,10 +9,10 @@ export function trustBucket(score: number): TrustBucket {
 
 export function trustHsl(score: number): string {
   switch (trustBucket(score)) {
-    case "high": return "142 70% 45%";
-    case "mid": return "45 95% 55%";
-    case "low": return "25 95% 55%";
-    case "critical": return "0 80% 58%";
+    case "high": return "var(--trust-high)";
+    case "mid": return "var(--trust-mid)";
+    case "low": return "var(--trust-low)";
+    case "critical": return "var(--trust-critical)";
   }
 }
 

@@ -1,11 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { ApiService } from "@/services/ApiService";
-import type { CountryContext } from "@/types/healthcare";
 
-export function useHealthcareData(query: string | null, context: CountryContext = "india") {
+export function useHealthcareData(query: string | null) {
   return useQuery({
-    queryKey: ["facility-search", query, context],
-    queryFn: () => ApiService.searchFacilities(query ?? "", context),
+    queryKey: ["facility-search", query],
+    queryFn: () => ApiService.searchFacilities(query ?? ""),
     enabled: query !== null,
     staleTime: 1000 * 60 * 5,
   });

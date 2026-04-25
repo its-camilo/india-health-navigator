@@ -1,9 +1,8 @@
-import { Activity, Search, Stethoscope } from "lucide-react";
+import { Search } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
+import { Iridescence } from "@/components/ui/Iridescence";
 
 const EXAMPLES = [
   "Emergency appendectomy with part-time specialists in Rural Bihar",
@@ -14,11 +13,9 @@ const EXAMPLES = [
 
 interface SearchHeroProps {
   onSearch: (query: string) => void;
-  countryContext: "india" | "global";
-  onContextChange: (ctx: "india" | "global") => void;
 }
 
-export function SearchHero({ onSearch, countryContext, onContextChange }: SearchHeroProps) {
+export function SearchHero({ onSearch }: SearchHeroProps) {
   const [value, setValue] = useState("");
 
   const submit = (q: string) => {
@@ -28,22 +25,20 @@ export function SearchHero({ onSearch, countryContext, onContextChange }: Search
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center px-6 py-12">
-      <div className="w-full max-w-3xl">
-        {/* Brand */}
-        <div className="flex items-center justify-center gap-2 mb-8">
-          <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-primary to-primary-glow flex items-center justify-center shadow-[var(--glow-primary)]">
-            <Activity className="h-5 w-5 text-primary-foreground" strokeWidth={2.5} />
-          </div>
-          <span className="font-semibold tracking-tight text-lg">MedTrust Atlas</span>
-        </div>
+    <div className="relative min-h-screen flex flex-col items-center justify-center px-6 py-12 overflow-hidden">
+      {/* Animated Background */}
+      <div className="absolute inset-0 z-0">
+        <Iridescence 
+          color={[0.8, 0.9, 1.0]} 
+          speed={0.8} 
+          amplitude={0.05} 
+        />
+      </div>
 
+      <div className="liquid-glass relative z-10 w-full max-w-3xl rounded-2xl px-5 py-8 shadow-[var(--shadow-elegant)] sm:px-8 sm:py-10">
         {/* Headline */}
-        <h1 className="text-center text-4xl md:text-5xl font-semibold tracking-tight mb-4 leading-tight">
-          India Healthcare<br />
-          <span className="bg-gradient-to-r from-primary to-primary-glow bg-clip-text text-transparent">
-            Crisis Map
-          </span>
+        <h1 className="text-center text-4xl md:text-5xl font-semibold tracking-tight mb-4 leading-tight text-foreground">
+          India Health Navigator
         </h1>
         <p className="text-center text-muted-foreground text-lg mb-10 max-w-2xl mx-auto">
           Locate verified facilities and uncover medical deserts with agentic Trust Scores
@@ -63,7 +58,7 @@ export function SearchHero({ onSearch, countryContext, onContextChange }: Search
             value={value}
             onChange={(e) => setValue(e.target.value)}
             placeholder="Describe your medical emergency or facility need (e.g., 'Emergency appendectomy with part-time specialists in Rural Bihar')."
-            className="h-14 pl-12 pr-32 text-base bg-surface-1 border-border focus-visible:ring-primary shadow-[var(--shadow-card)]"
+            className="h-14 pl-12 pr-32 text-base bg-white/[0.5] border border-white/[0.6] focus-visible:ring-primary shadow-[var(--shadow-card)] placeholder:text-muted-foreground"
           />
           <Button
             type="submit"
@@ -80,26 +75,13 @@ export function SearchHero({ onSearch, countryContext, onContextChange }: Search
               key={ex}
               type="button"
               onClick={() => submit(ex)}
-              className="text-xs px-3 py-1.5 rounded-full bg-surface-2 border border-border text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors"
+              className="text-xs px-3 py-1.5 rounded-full bg-white/[0.4] border border-white/[0.5] text-foreground hover:bg-white/[0.6] transition-colors"
             >
               {ex}
             </button>
           ))}
         </div>
 
-        {/* Context toggle */}
-        <div className="mt-12 flex items-center justify-center gap-3 text-sm text-muted-foreground">
-          <Stethoscope className="h-4 w-4" />
-          <Label htmlFor="ctx-switch" className="cursor-pointer">Simulate Country Context</Label>
-          <Switch
-            id="ctx-switch"
-            checked={countryContext === "global"}
-            onCheckedChange={(c) => onContextChange(c ? "global" : "india")}
-          />
-          <span className="font-medium text-foreground">
-            {countryContext === "india" ? "India" : "Global (World Bank)"}
-          </span>
-        </div>
       </div>
     </div>
   );
