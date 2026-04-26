@@ -30,17 +30,22 @@ export interface Facility {
   trustSummary?: string;
 }
 
+export type RedZoneKind = "critical" | "gap" | "interstitial";
+
 export interface RedZone {
   id: number;
   name: string;
   center: [number, number];
   radiusKm: number;
   reason: string;
+  kind: RedZoneKind;
 }
 
 export interface SearchResult {
   query: string;
   facilities: Facility[];
   redZones: RedZone[];
+  /** NGO-oriented recommendations from a dedicated LLM pass (may be empty). */
+  ngoRecommendations: string[];
   totalMatched: number;
 }

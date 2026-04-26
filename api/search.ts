@@ -1,6 +1,6 @@
 /**
  * Vercel Serverless: POST /api/search
- * Pipeline: (optional) OpenAI refine intent → Databricks SQL → OpenAI audit → SearchResult.
+ * Pipeline: refine → SQL → audit → dynamic red zones → NGO briefing → SearchResult.
  */
 import { DBSQLClient } from "@databricks/sql";
 import OpenAI from "openai";
@@ -23,8 +23,15 @@ import {
   buildSearchSqlFromRefinement,
   buildSearchSqlFromTokens,
   tokenizeQuery,
+  type Refinement,
   type SearchSqlContext,
 } from "./_lib/buildSql";
+import {
+  buildDynamicDesertZones,
+  type RedZone,
+  type SearchGeoContext,
+} from "./_lib/dynamicDesertZones";
+import { runOpenAiNgoBriefing } from "./_lib/ngoBriefing";
 import { refineSearchIntent } from "./_lib/refineIntent";
 import { slog } from "./_lib/log";
 
@@ -42,12 +49,10 @@ const TIME = {
   refineMs: 18_000,
   sqlMs: 55_000,
   auditMs: 35_000,
+  /** NGO briefing LLM; keep sum(refineMs+sqlMs+auditMs+ngoMs) under maxDuration (s). */
+  ngoMs: 20_000,
 } as const;
 
-const RED_ZONE_RADIUS_KM = 20;
-const RED_ZONE_NAME = "High-Risk Medical Desert";
-const RED_ZONE_REASON_FALLBACK =
-  "Several nearby listings show low verification validation scores.";
 const EVIDENCE_SOURCE = "Official Medical Record";
 const ORPHAN_TIMEOUT =
   "Model verification incomplete due to timeout or cancellation.";
@@ -108,18 +113,11 @@ interface Facility {
   trustSummary: string;
 }
 
-interface RedZone {
-  id: number;
-  name: string;
-  center: [number, number];
-  radiusKm: number;
-  reason: string;
-}
-
 interface SearchResult {
   query: string;
   facilities: Facility[];
   redZones: RedZone[];
+  ngoRecommendations: string[];
   totalMatched: number;
 }
 
@@ -272,18 +270,25 @@ export default async function handler(
 
   const openai = new OpenAI({ apiKey: openaiKey });
   let sql: string;
-  let refineSource: "openai" | "token_fallback" = "token_fallback";
+  let refinement: Refinement | null = null;
+  let refineSource: SearchGeoContext["refineSource"] = "token_fallback";
 
   const tRefine0 = Date.now();
-  if (USE_REFINE) {
+  if (!USE_REFINE) {
+    refineSource = "skipped";
+    const tokens = tokenizeQuery(query);
+    sql = buildSearchSqlFromTokens(tokens, sqlCtx);
+    slog("2_refine_skipped", { tokenCount: tokens.length, tokens });
+  } else {
     const refined = await refineSearchIntent(
       openai,
       query,
       TIME.refineMs,
     );
     if (refined) {
-      sql = buildSearchSqlFromRefinement(refined, sqlCtx);
+      refinement = refined;
       refineSource = "openai";
+      sql = buildSearchSqlFromRefinement(refined, sqlCtx);
       slog("2_refine_ok", {
         ms: Date.now() - tRefine0,
         keywords: refined.keywords,
@@ -299,6 +304,7 @@ export default async function handler(
         },
       });
     } else {
+      refineSource = "token_fallback";
       const tokens = tokenizeQuery(query);
       sql = buildSearchSqlFromTokens(tokens, sqlCtx);
       slog("2_refine_miss_use_tokens", {
@@ -307,11 +313,15 @@ export default async function handler(
         tokens,
       });
     }
-  } else {
-    const tokens = tokenizeQuery(query);
-    sql = buildSearchSqlFromTokens(tokens, sqlCtx);
-    slog("2_refine_skipped", { tokenCount: tokens.length, tokens });
   }
+
+  const geoContext: SearchGeoContext = {
+    refinement,
+    refineSource,
+    userLat,
+    userLng,
+    queryPreview: query.slice(0, 120),
+  };
 
   slog("2b_sql", { refineSource, sql });
 
@@ -336,10 +346,23 @@ export default async function handler(
     slog("4_empty_short_circuit", {
       reason: "No SQL rows or all rows failed name/lat/lng validation.",
     });
+    const redZones = buildDynamicDesertZones([], undefined, geoContext);
+    const ngoRecommendations = await runOpenAiNgoBriefing(
+      openai,
+      {
+        query,
+        refinement: geoContext.refinement,
+        facilities: [],
+        redZones,
+        auditRedZoneReason: undefined,
+      },
+      TIME.ngoMs,
+    );
     res.status(200).json({
       query,
       facilities: [],
-      redZones: [],
+      redZones,
+      ngoRecommendations,
       totalMatched: 0,
     });
     return;
@@ -482,12 +505,35 @@ export default async function handler(
 
   facilities.sort((a, b) => b.score - a.score);
 
-  const redZones = buildRedZones(facilities, llm.redZoneReason);
+  const redZones = buildDynamicDesertZones(
+    facilities,
+    llm.redZoneReason,
+    geoContext,
+  );
+
+  const ngoRecommendations = await runOpenAiNgoBriefing(
+    openai,
+    {
+      query,
+      refinement: geoContext.refinement,
+      facilities: facilities.map((f) => ({
+        name: f.name,
+        state: f.state,
+        district: f.district,
+        score: f.score,
+        inconsistencies: f.inconsistencies,
+      })),
+      redZones,
+      auditRedZoneReason: llm.redZoneReason,
+    },
+    TIME.ngoMs,
+  );
 
   const result: SearchResult = {
     query,
     facilities,
     redZones,
+    ngoRecommendations,
     totalMatched: facilities.length,
   };
 
@@ -495,6 +541,7 @@ export default async function handler(
     totalMs: Date.now() - tRequest,
     facilityCount: facilities.length,
     redZoneCount: redZones.length,
+    ngoCount: ngoRecommendations.length,
     topScores: facilities
       .slice(0, 5)
       .map((f) => ({ name: f.name, score: f.score })),
@@ -831,35 +878,3 @@ function numericIdFromRow(idVal: unknown, fallback: number): number {
   return fallback;
 }
 
-function buildRedZones(
-  facilities: Facility[],
-  redZoneReason: string | undefined,
-): RedZone[] {
-  const low = facilities.filter((f) => f.score < 50);
-  if (low.length === 0) return [];
-
-  const coords = low.filter(
-    (f) => Number.isFinite(f.lat) && Number.isFinite(f.lng),
-  );
-  if (coords.length === 0) return [];
-
-  const avgLat =
-    coords.reduce((s, f) => s + f.lat, 0) / coords.length;
-  const avgLng =
-    coords.reduce((s, f) => s + f.lng, 0) / coords.length;
-
-  const reason =
-    typeof redZoneReason === "string" && redZoneReason.trim().length > 0
-      ? redZoneReason.trim()
-      : RED_ZONE_REASON_FALLBACK;
-
-  return [
-    {
-      id: 1,
-      name: RED_ZONE_NAME,
-      center: [avgLat, avgLng] as [number, number],
-      radiusKm: RED_ZONE_RADIUS_KM,
-      reason,
-    },
-  ];
-}

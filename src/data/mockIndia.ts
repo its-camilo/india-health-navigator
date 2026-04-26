@@ -1,8 +1,7 @@
-import type { Facility, RedZone } from "@/types/healthcare";
+import type { Facility } from "@/types/healthcare";
 
 /**
- * Mock India healthcare dataset (~50 facilities + 7 medical-desert red zones).
- * Replace `src/services/ApiService.ts` fetch path to swap with live Vercel data.
+ * Mock India healthcare dataset (~50 facilities). Red zones are computed only by the live API.
  */
 
 export const MOCK_FACILITIES: Facility[] = [
@@ -553,14 +552,4 @@ export const MOCK_FACILITIES: Facility[] = [
     ],
     inconsistencies: [], lastVerified: "2024-02-26",
   },
-];
-
-export const MOCK_RED_ZONES: RedZone[] = [
-  { id: 1, name: "Koshi Belt (North Bihar)", center: [26.3, 86.6], radiusKm: 90, reason: "No tertiary care across 4 districts; specialist density <0.3/10k" },
-  { id: 2, name: "Bundelkhand Desert", center: [25.3, 80.5], radiusKm: 110, reason: "Severe specialist vacancies; no functional tertiary trauma centre" },
-  { id: 3, name: "KBK Region (Odisha)", center: [19.5, 82.8], radiusKm: 130, reason: "Kalahandi-Balangir-Koraput: chronic workforce gap, tribal access deficit" },
-  { id: 4, name: "Bastar-Sukma Conflict Belt", center: [18.7, 81.6], radiusKm: 100, reason: "Maoist-affected; ambulance access >90 min, surgical care unavailable" },
-  { id: 5, name: "Eastern Arunachal Border", center: [27.9, 96.3], radiusKm: 140, reason: "Remote terrain; monsoon-cut access; no obstetric/surgical capacity" },
-  { id: 6, name: "Dang-Tribal Gujarat", center: [20.8, 73.8], radiusKm: 70, reason: "Single under-staffed district hospital serves 230k tribal population" },
-  { id: 7, name: "Jhabua-Alirajpur Belt", center: [22.5, 74.4], radiusKm: 85, reason: "Tribal MP belt; lowest health-infra index in state" },
 ];

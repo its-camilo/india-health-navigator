@@ -5,10 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Iridescence } from "@/components/ui/Iridescence";
 
 const EXAMPLES = [
-  "Emergency appendectomy with part-time specialists in Rural Bihar",
-  "24/7 trauma centre with ICU near Bundelkhand",
-  "Pediatric encephalitis care in eastern UP",
-  "Tertiary cardiology referral options in north India",
+  "Find the nearest facility in rural Bihar that can perform an emergency appendectomy and typically leverages parttime doctors.",
+  "Find rural hospitals in Uttar Pradesh with emergency services, general surgery, and inpatient beds.",
+  "Show facilities in Madhya Pradesh offering maternity care, pediatrics, and basic diagnostic imaging.",
 ];
 
 interface SearchHeroProps {
@@ -35,7 +34,7 @@ export function SearchHero({ onSearch }: SearchHeroProps) {
         />
       </div>
 
-      <div className="liquid-glass relative z-10 w-full max-w-3xl rounded-2xl px-5 py-8 shadow-[var(--shadow-elegant)] sm:px-8 sm:py-10">
+      <div className="liquid-glass relative z-10 w-full max-w-3xl rounded-2xl px-5 py-8 sm:px-8 sm:py-10">
         {/* Headline */}
         <h1 className="text-center text-4xl md:text-5xl font-semibold tracking-tight mb-4 leading-tight text-foreground">
           India Health Navigator
@@ -57,7 +56,7 @@ export function SearchHero({ onSearch }: SearchHeroProps) {
           <Input
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            placeholder="Describe your medical emergency or facility need (e.g., 'Emergency appendectomy with part-time specialists in Rural Bihar')."
+            placeholder="Describe your medical emergency or facility need (e.g., rural geography, procedure, staffing constraints)."
             className="h-14 pl-12 pr-32 text-base bg-white/[0.5] border border-white/[0.6] focus-visible:ring-primary shadow-[var(--shadow-card)] placeholder:text-muted-foreground"
           />
           <Button

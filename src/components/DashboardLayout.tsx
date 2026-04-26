@@ -1,9 +1,10 @@
-import { ArrowLeft, Loader2, Search } from "lucide-react";
+import { ArrowLeft, HeartHandshake, Loader2, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FacilitySidebar } from "./FacilitySidebar";
 import { IndiaMap } from "./IndiaMap";
 import { TraceabilityModal } from "./TraceabilityModal";
+import { NgoBriefingDialog } from "./NgoBriefingDialog";
 import { useHealthcareData } from "@/hooks/useHealthcareData";
 import type { Facility } from "@/types/healthcare";
 
@@ -20,6 +21,7 @@ export function DashboardLayout({
   const [selected, setSelected] = useState<Facility | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [listOverlayOpen, setListOverlayOpen] = useState(false);
+  const [ngoBriefOpen, setNgoBriefOpen] = useState(false);
 
   const { data, isLoading, isError } = useHealthcareData(query);
   const facilities = data?.facilities ?? [];
@@ -67,7 +69,19 @@ export function DashboardLayout({
           <span className="truncate font-medium">{query}</span>
         </div>
 
-        <div className="ml-auto flex items-center gap-3 text-xs text-muted-foreground shrink-0">
+        <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground shrink-0 sm:gap-3">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={isLoading || isError || !data}
+            className="h-8 shrink-0 gap-1.5 border border-white/[0.55] bg-white/[0.32] px-2.5 text-xs font-medium text-foreground shadow-[inset_0_1px_0_hsl(0_0%_100%/0.5)] backdrop-blur-sm hover:bg-white/[0.45] disabled:opacity-50 sm:px-3"
+            onClick={() => setNgoBriefOpen(true)}
+          >
+            <HeartHandshake className="h-3.5 w-3.5 shrink-0 text-primary" strokeWidth={2} />
+            <span className="hidden sm:inline">NGO brief</span>
+            <span className="sm:hidden">NGO</span>
+          </Button>
           {isLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           {data && !isLoading && (
             <span className="inline-flex items-center rounded-full bg-white/[0.6] border border-white/[0.8] px-2.5 py-1 font-medium text-foreground">
@@ -114,6 +128,12 @@ export function DashboardLayout({
         facility={selected}
         open={modalOpen}
         onOpenChange={setModalOpen}
+      />
+
+      <NgoBriefingDialog
+        open={ngoBriefOpen}
+        onOpenChange={setNgoBriefOpen}
+        recommendations={data?.ngoRecommendations ?? []}
       />
     </div>
   );

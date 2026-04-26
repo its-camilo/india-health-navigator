@@ -1,10 +1,72 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Minus, ShieldCheck } from "lucide-react";
 import { MapContainer, TileLayer, Marker, Circle, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { Facility, RedZone } from "@/types/healthcare";
 import { trustHsl } from "@/lib/trust";
+
+/** Minimum on-screen ring diameter so desert circles stay visible at low zoom. */
+const MIN_DESERT_RING_PX = 16;
+/** Cap display radius so boosted rings do not cover the whole subcontinent at zoom 4. */
+const MAX_DISPLAY_RADIUS_KM = 320;
+
+function metersPerPixelAt(map: L.Map, lat: number, lng: number): number {
+  const ll0 = L.latLng(lat, lng);
+  const ll1 = L.latLng(lat + 0.015, lng);
+  const p0 = map.latLngToContainerPoint(ll0);
+  const p1 = map.latLngToContainerPoint(ll1);
+  const px = Math.max(1, p0.distanceTo(p1));
+  const earthM = 6371000 * ((0.015 * Math.PI) / 180);
+  return earthM / px;
+}
+
+function displayRadiusMeters(map: L.Map, zone: RedZone): number {
+  const actualM = zone.radiusKm * 1000;
+  const mpp = metersPerPixelAt(map, zone.center[0], zone.center[1]);
+  const minM = MIN_DESERT_RING_PX * mpp;
+  const maxM = MAX_DISPLAY_RADIUS_KM * 1000;
+  return Math.min(Math.max(actualM, minM), maxM);
+}
+
+function DesertZoneCircles({ redZones }: { redZones: RedZone[] }) {
+  const map = useMap();
+  const [, setTick] = useState(0);
+  const bump = useCallback(() => {
+    setTick((t) => t + 1);
+  }, []);
+
+  useEffect(() => {
+    map.on("zoom zoomend moveend resize", bump);
+    return () => {
+      map.off("zoom zoomend moveend resize", bump);
+    };
+  }, [map, bump]);
+
+  void map.getZoom();
+
+  return (
+    <>
+      {redZones.map((z) => {
+        const meters = displayRadiusMeters(map, z);
+        return (
+          <Circle
+            key={`zone-${z.id}`}
+            center={z.center}
+            radius={meters}
+            pathOptions={{
+              color: "hsl(0 80% 58%)",
+              weight: 1.25,
+              dashArray: "6 6",
+              fillColor: "hsl(0 80% 58%)",
+              fillOpacity: 0.14,
+            }}
+          />
+        );
+      })}
+    </>
+  );
+}
 
 interface Props {
   facilities: Facility[];
@@ -47,14 +109,15 @@ export function IndiaMap({ facilities, redZones, selectedId, onSelect }: Props) 
       <MapContainer
         center={[22.5, 80]}
         zoom={5}
-        minZoom={5}
-        maxZoom={12}
+        minZoom={4}
+        maxZoom={18}
         zoomControl={false}
         scrollWheelZoom
         className="h-full w-full"
         worldCopyJump={false}
         maxBounds={INDIA_BOUNDS}
         maxBoundsViscosity={1}
+        preferCanvas
       >
         <TileLayer
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -63,21 +126,7 @@ export function IndiaMap({ facilities, redZones, selectedId, onSelect }: Props) 
           maxZoom={19}
         />
 
-        {/* Red zones (medical deserts) */}
-        {redZones.map((z) => (
-          <Circle
-            key={`zone-${z.id}`}
-            center={z.center}
-            radius={z.radiusKm * 1000}
-            pathOptions={{
-              color: "hsl(0 80% 58%)",
-              weight: 1.25,
-              dashArray: "6 6",
-              fillColor: "hsl(0 80% 58%)",
-              fillOpacity: 0.14,
-            }}
-          />
-        ))}
+        <DesertZoneCircles redZones={redZones} />
 
         {/* Facility pins */}
         {facilities.map((f) => (
@@ -134,9 +183,15 @@ export function IndiaMap({ facilities, redZones, selectedId, onSelect }: Props) 
                 <span className="text-foreground/90">{x.label}</span>
               </div>
             ))}
-            <div className="pt-2 mt-2 flex items-center gap-2 border-t border-black/5">
-              <span className="h-3 w-3 rounded-full bg-trust-critical/30 border border-trust-critical border-dashed" />
-              <span className="text-foreground/90">Medical desert zone</span>
+            <div className="pt-2 mt-2 space-y-1 border-t border-black/5">
+              <div className="flex items-center gap-2">
+                <span className="h-3 w-3 rounded-full bg-trust-critical/30 border border-trust-critical border-dashed" />
+                <span className="text-foreground/90">Medical desert zone</span>
+              </div>
+              <p className="pl-5 text-[10px] leading-snug text-muted-foreground">
+                Ring size may scale up at low zoom so zones stay visible (display
+                only).
+              </p>
             </div>
           </div>
         ) : null}
