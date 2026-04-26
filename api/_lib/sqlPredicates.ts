@@ -6,7 +6,7 @@ import {
   COL_PROCEDURE,
   COL_SPECIALTIES,
   escapeSqlString,
-} from "./constants";
+} from "./constants.js";
 
 const MEDICAL_TEXT_COLS = [
   COL_PROCEDURE,

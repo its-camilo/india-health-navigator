@@ -1,7 +1,7 @@
 import OpenAI from "openai";
-import { MAX_QUERY_LEN } from "./constants";
-import { slog } from "./log";
-import type { Refinement } from "./buildSql";
+import { MAX_QUERY_LEN } from "./constants.js";
+import { slog } from "./log.js";
+import type { Refinement } from "./buildSql.js";
 
 const REFINE_MODEL =
   process.env.OPENAI_REFINE_MODEL?.trim() || "gpt-4.1-mini-2025-04-14";

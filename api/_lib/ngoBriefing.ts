@@ -1,7 +1,7 @@
 import OpenAI from "openai";
-import type { Refinement } from "./buildSql";
-import type { RedZone } from "./dynamicDesertZones";
-import { slog } from "./log";
+import type { Refinement } from "./buildSql.js";
+import type { RedZone } from "./dynamicDesertZones.js";
+import { slog } from "./log.js";
 
 const NGO_MODEL =
   process.env.OPENAI_NGO_MODEL?.trim() || "gpt-4.1-mini-2025-04-14";

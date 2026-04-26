@@ -17,14 +17,14 @@ import {
   SQL_LIMIT,
   fromClauseAliased,
   selectStarWithDoctorsNormSql,
-} from "./constants";
-import { metroCitiesForState } from "./metroCitiesByState";
+} from "./constants.js";
+import { metroCitiesForState } from "./metroCitiesByState.js";
 import {
   affordableProxy,
   emergency247OrDescription,
   icuCapabilityOrDescription,
   medicalTermsCombinedOr,
-} from "./sqlPredicates";
+} from "./sqlPredicates.js";
 
 export interface SearchSqlContext {
   userLat?: number | null;

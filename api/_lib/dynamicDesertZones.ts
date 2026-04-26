@@ -1,9 +1,9 @@
-import type { Refinement } from "./buildSql";
-import { slog } from "./log";
+import type { Refinement } from "./buildSql.js";
+import { slog } from "./log.js";
 import {
   isWithinIndiaBounds,
   resolveStateCentroid,
-} from "./stateCentroids";
+} from "./stateCentroids.js";
 
 /** Context from refine step + request body for prompt-aligned desert detection. */
 export interface SearchGeoContext {

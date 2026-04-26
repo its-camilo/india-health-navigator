@@ -17,23 +17,23 @@ import {
   COL_CAPACITY,
   SQL_LIMIT,
   MAX_QUERY_LEN,
-} from "./_lib/constants";
-import { serializeRowForJson } from "./_lib/serializeRow";
+} from "./_lib/constants.js";
+import { serializeRowForJson } from "./_lib/serializeRow.js";
 import {
   buildSearchSqlFromRefinement,
   buildSearchSqlFromTokens,
   tokenizeQuery,
   type Refinement,
   type SearchSqlContext,
-} from "./_lib/buildSql";
+} from "./_lib/buildSql.js";
 import {
   buildDynamicDesertZones,
   type RedZone,
   type SearchGeoContext,
-} from "./_lib/dynamicDesertZones";
-import { runOpenAiNgoBriefing } from "./_lib/ngoBriefing";
-import { refineSearchIntent } from "./_lib/refineIntent";
-import { slog } from "./_lib/log";
+} from "./_lib/dynamicDesertZones.js";
+import { runOpenAiNgoBriefing } from "./_lib/ngoBriefing.js";
+import { refineSearchIntent } from "./_lib/refineIntent.js";
+import { slog } from "./_lib/log.js";
 
 /** Must match `vercel.json` → `functions["api/search.ts"].maxDuration` (seconds). */
 export const maxDuration = 120;
