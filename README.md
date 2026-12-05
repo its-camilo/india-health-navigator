@@ -47,7 +47,7 @@ flowchart LR
 
 1. **Frontend** (`src/`): search UI, map, trust gauges, traceability modal, evidence blocks.  
 2. **API** (`api/search.ts`): CORS-safe handler; orchestrates refine → SQL → audit → optional NGO briefing.  
-3. **Libraries** (`api/_lib/`): SQL builder, Databricks client, desert zone logic, logging.  
+3. **Libraries** (`api/_lib/`): SQL builder, desert zone logic, intent refinement, NGO briefing, logging. (The Databricks client is used directly in `api/search.ts`.)  
 4. **Table reference**: `api/_lib/constants.ts` (`TABLE_REF`) — default targets the hackathon India large table.
 
 ---
